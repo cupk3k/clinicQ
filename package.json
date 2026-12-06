@@ -7,10 +7,12 @@
   "main": "server.js",
   "scripts": {
     "setup": "sh scripts/setup.sh",
+    "db:init": "sh scripts/db.sh init",
+    "db:start": "sh scripts/db.sh start",
+    "db:stop": "sh scripts/db.sh stop",
+    "db:reset": "node scripts/db-reset.js",
     "prestart": "sh scripts/setup.sh",
     "start": "node server.js",
-    "db:up": "docker compose up -d --wait",
-    "db:reset": "node scripts/db-reset.js",
     "test": "node --test --import ./tests/setup.js \"tests/**/*.test.js\"",
     "test:db": "CLINICQ_DB=mariadb node --env-file-if-exists=.env --test --test-concurrency=1 --import ./tests/setup.js \"tests/**/*.test.js\""
   },

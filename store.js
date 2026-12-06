@@ -1,5 +1,5 @@
 // Data layer. Two backends with the same async functions:
-//   - "mariadb" (default): the real database, over TLS (see db/mariadb.cnf, docker-compose.yml)
+//   - "mariadb" (default): the real database, over TLS (started by scripts/db.sh, settings in db/mariadb.cnf)
 //   - "memory": no database, for unit tests and the drill's test runs (CLINICQ_DB=memory)
 // IC numbers and medical notes are encrypted by the app BEFORE they reach the database,
 // so the database only ever stores ciphertext for them.

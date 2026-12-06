@@ -60,7 +60,10 @@ test("the session cookie alone signs you in", async () => {
 
 test("a tampered session cookie is refused", async () => {
   const cookie = await sessionCookie();
-  const flipped = cookie.slice(0, -2) + (cookie.endsWith("A") ? "BB" : "AA");
+  // Change the first ciphertext character (the last one can hold unused base64 padding bits).
+  const [name, value] = cookie.split("=");
+  const [iv, tag, ct] = value.split(".");
+  const flipped = `${name}=${[iv, tag, (ct[0] === "A" ? "B" : "A") + ct.slice(1)].join(".")}`;
   const res = await request(app).get("/staff/me").set("Cookie", flipped);
   assert.equal(res.status, 401);
 });

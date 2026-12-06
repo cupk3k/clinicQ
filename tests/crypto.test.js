@@ -61,7 +61,7 @@ test("session cookie seals and opens", () => {
 
 test("a changed session cookie fails to open", () => {
   const [iv, tag, ct] = sealSessionCookie("token").split(".");
-  assert.throws(() => openSessionCookie([iv, tag, ct.slice(0, -1) + (ct.endsWith("A") ? "B" : "A")].join(".")));
+  assert.throws(() => openSessionCookie([iv, tag, (ct[0] === "A" ? "B" : "A") + ct.slice(1)].join(".")));
 });
 
 test("lab payloads encrypt with one side's key and decrypt with the other's", () => {

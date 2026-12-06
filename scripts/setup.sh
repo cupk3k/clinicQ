@@ -40,7 +40,6 @@ if ! grep -q '^CLINICQ_DB_PASSWORD=' "$ENV"; then
   {
     echo "# Created by scripts/setup.sh (local demo only)"
     echo "CLINICQ_DB_PASSWORD=$(openssl rand -hex 16)"
-    echo "CLINICQ_DB_ROOT_PASSWORD=$(openssl rand -hex 16)"
   } >> "$ENV"
-  echo "created .env with random database passwords"
+  echo "created .env with a random database password"
 fi
