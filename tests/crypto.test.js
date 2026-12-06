@@ -44,3 +44,33 @@ test("ids are random hex and checksums are stable", () => {
   assert.match(newId(), /^[0-9a-f]{32}$/);
   assert.equal(fileChecksum(Buffer.from("x")), fileChecksum(Buffer.from("x")));
 });
+
+import {
+  decryptWithKey,
+  encryptWithKey,
+  openSessionCookie,
+  sealSessionCookie,
+  tlsServerOptions,
+} from "../crypto_utils.js";
+
+test("session cookie seals and opens", () => {
+  const sealed = sealSessionCookie("header.payload.signature");
+  assert.notEqual(sealed, sealSessionCookie("header.payload.signature"));
+  assert.equal(openSessionCookie(sealed), "header.payload.signature");
+});
+
+test("a changed session cookie fails to open", () => {
+  const [iv, tag, ct] = sealSessionCookie("token").split(".");
+  assert.throws(() => openSessionCookie([iv, tag, ct.slice(0, -1) + (ct.endsWith("A") ? "B" : "A")].join(".")));
+});
+
+test("lab payloads encrypt with one side's key and decrypt with the other's", () => {
+  const { clinicKey, labKey } = deriveSharedKey();
+  assert.equal(decryptWithKey(clinicKey, encryptWithKey(labKey, "HbA1c 7.4%")), "HbA1c 7.4%");
+});
+
+test("TLS options require TLS 1.2+ and set key-exchange groups", () => {
+  const o = tlsServerOptions();
+  assert.equal(o.minVersion, "TLSv1.2");
+  assert.equal(typeof o.ecdhCurve, "string");
+});

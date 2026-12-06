@@ -6,8 +6,13 @@
   "type": "module",
   "main": "server.js",
   "scripts": {
+    "setup": "sh scripts/setup.sh",
+    "prestart": "sh scripts/setup.sh",
     "start": "node server.js",
-    "test": "node --test --import ./tests/setup.js \"tests/**/*.test.js\""
+    "db:up": "docker compose up -d --wait",
+    "db:reset": "node scripts/db-reset.js",
+    "test": "node --test --import ./tests/setup.js \"tests/**/*.test.js\"",
+    "test:db": "CLINICQ_DB=mariadb node --env-file-if-exists=.env --test --test-concurrency=1 --import ./tests/setup.js \"tests/**/*.test.js\""
   },
   "engines": {
     "node": ">=20"
@@ -18,7 +23,8 @@
     "@noble/post-quantum": "^0.7.1",
     "dotenv": "^18.0.10",
     "express": "^4.22.3",
-    "jsonwebtoken": "^9.0.3"
+    "jsonwebtoken": "^9.0.3",
+    "mysql2": "^3.26.1"
   },
   "devDependencies": {
     "supertest": "^7.3.2"

@@ -75,12 +75,86 @@ export function deriveSharedKey() {
 // ---------------------------------------------------------------------------
 const staffSigningKeys = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 
-export function signStaffToken(user) {
-  return jwt.sign({ user }, staffSigningKeys.privateKey, { algorithm: "ES256", expiresIn: "1h" });
+export function signStaffToken(user, claims = {}) {
+  return jwt.sign({ ...claims, user }, staffSigningKeys.privateKey, { algorithm: "ES256", expiresIn: "1h" });
 }
 
 export function verifyStaffToken(token) {
   return jwt.verify(token, staffSigningKeys.publicKey, { algorithms: ["ES256"] });
+}
+
+// ---------------------------------------------------------------------------
+// Session cookie: the staff JWT is encrypted before it goes into the browser cookie,
+// so the claims (user, role) can't be read or changed client-side.
+// PLANTED FLAW (aes-128, orange): AES-128-GCM. Not broken today, but a large quantum computer
+// (Grover's algorithm) halves its effective strength. Fix (safe): AES-256-GCM with a 32-byte key.
+// The key is random per server start, so restarting the server logs everyone out (fine for the demo).
+// ---------------------------------------------------------------------------
+const COOKIE_CIPHER = "aes-128-gcm";
+const cookieKey = crypto.randomBytes(16);
+
+export function sealSessionCookie(token) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv(COOKIE_CIPHER, cookieKey, iv, { authTagLength: 16 });
+  const ciphertext = Buffer.concat([cipher.update(String(token), "utf8"), cipher.final()]);
+  return [iv, cipher.getAuthTag(), ciphertext].map((b) => b.toString("base64url")).join(".");
+}
+
+export function openSessionCookie(value) {
+  const [iv, tag, ciphertext] = String(value).split(".").map((s) => Buffer.from(s, "base64url"));
+  const decipher = crypto.createDecipheriv(COOKIE_CIPHER, cookieKey, iv, { authTagLength: 16 });
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+}
+
+// ---------------------------------------------------------------------------
+// HTTPS for the ClinicQ web app and API (encrypted transport).
+// PLANTED FLAW (tls-classical-groups, red): key-exchange groups pinned to classical curves,
+// which switches off the hybrid post-quantum default (X25519MLKEM768) of OpenSSL 3.5.
+// Fix (safe): ecdhCurve "X25519MLKEM768:X25519:prime256v1" (classical fallback kept).
+// ---------------------------------------------------------------------------
+export function tlsServerOptions() {
+  return {
+    minVersion: "TLSv1.2",
+    ecdhCurve: "X25519:prime256v1",
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Lab results transfer: payloads are encrypted with the key from deriveSharedKey().
+// Good practice (green): AES-256-GCM, fresh random IV per message.
+// ---------------------------------------------------------------------------
+export function encryptWithKey(key, text) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
+  const ciphertext = Buffer.concat([cipher.update(String(text), "utf8"), cipher.final()]);
+  return [iv, cipher.getAuthTag(), ciphertext].map((b) => b.toString("base64")).join(".");
+}
+
+export function decryptWithKey(key, blob) {
+  const [iv, tag, ciphertext] = String(blob).split(".").map((s) => Buffer.from(s, "base64"));
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv, { authTagLength: 16 });
+  decipher.setAuthTag(tag);
+  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+}
+
+// ---------------------------------------------------------------------------
+// Staff passwords in the database.
+// Good practice (green): scrypt with a random 16-byte salt, constant-time compare.
+// Stored as "scrypt$<salt hex>$<hash hex>".
+// ---------------------------------------------------------------------------
+export function hashStaffPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(String(password), salt, 32);
+  return `scrypt$${salt.toString("hex")}$${hash.toString("hex")}`;
+}
+
+export function verifyStaffPassword(password, stored) {
+  const [scheme, saltHex, hashHex] = String(stored || "").split("$");
+  if (scheme !== "scrypt" || !saltHex || !hashHex) return false;
+  const expected = Buffer.from(hashHex, "hex");
+  const actual = crypto.scryptSync(String(password), Buffer.from(saltHex, "hex"), expected.length);
+  return crypto.timingSafeEqual(actual, expected);
 }
 
 // ---------------------------------------------------------------------------
