@@ -11,6 +11,7 @@ cd "$CERTS"
 
 if [ ! -f ca.crt ]; then
   openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 3650 \
+    -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" \
     -keyout ca.key -out ca.crt -subj "/O=ClinicQ (sample app)/CN=ClinicQ Local CA" 2>/dev/null
   echo "created certs/ca.crt (local CA)"
 fi
@@ -20,7 +21,7 @@ issue() {
   if [ -f "$name.crt" ]; then return; fi
   openssl req -newkey rsa:2048 -nodes -sha256 -keyout "$name.key" -out "$name.csr" \
     -subj "/O=ClinicQ (sample app)/CN=$cn" 2>/dev/null
-  printf 'subjectAltName=%s\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' "$sans" > "$name.ext"
+  printf 'subjectAltName=%s\nextendedKeyUsage=serverAuth\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid,issuer\n' "$sans" > "$name.ext"
   openssl x509 -req -in "$name.csr" -CA ca.crt -CAkey ca.key -CAcreateserial \
     -days 365 -sha256 -extfile "$name.ext" -out "$name.crt" 2>/dev/null
   rm -f "$name.csr" "$name.ext"
